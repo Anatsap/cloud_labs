@@ -189,7 +189,7 @@ def create_car(args):
                    type=args["type"].lower(), price=args["price"])
     db.session.add(car)
     db.session.commit()
-    cache_invalidate()
+    # cache_invalidate()
     return marshal(car, carFields), 201
 
 
@@ -347,7 +347,7 @@ class Car(Resource):
         car.type = args["type"].lower()
         car.price = args["price"]
         db.session.commit()
-        cache_invalidate()
+        # cache_invalidate()
         return car
 
     @marshal_with(carFields)
@@ -368,7 +368,7 @@ class Car(Resource):
             return {"message": "Car not found"}, 404
         db.session.delete(car)
         db.session.commit()
-        cache_invalidate()
+        # cache_invalidate()
         return "", 204
 
 
