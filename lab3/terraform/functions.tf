@@ -20,6 +20,12 @@ resource "azurerm_service_plan" "func" {
   sku_name            = "FC1"
 }
 
+
+  resource "azurerm_storage_table" "raw_measurements" {
+  name                 = "rawmeasurements"
+  storage_account_name = azurerm_storage_account.func.name
+}
+
 resource "azurerm_function_app_flex_consumption" "app" {
   name                = "${local.name}-func"
   resource_group_name = azurerm_resource_group.rg.name
@@ -44,6 +50,8 @@ resource "azurerm_function_app_flex_consumption" "app" {
     INGEST_API_KEY                        = random_password.api_key.result
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.ai.connection_string
     DATABASE_URL                          = local.database_url
+    RAW_TABLE_CONNECTION = azurerm_storage_account.func.primary_connection_string
+    RAW_TABLE_NAME       = azurerm_storage_table.raw_measurements.name
   }
 }
 
@@ -61,8 +69,7 @@ data "archive_file" "functions" {
   ]
 }
 
-# ...і розгортається в застосунок. --build-remote: залежності з requirements.txt
-# встановлює сама платформа (так радить документація для Python у Flex Consumption)
+
 resource "terraform_data" "deploy_functions" {
   triggers_replace = [data.archive_file.functions.output_base64sha256]
 

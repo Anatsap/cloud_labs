@@ -28,7 +28,6 @@ resource "azurerm_postgresql_flexible_server_database" "iotdb" {
   collation = "en_US.utf8"
 }
 
-# Дозволяє підключення з ресурсів усередині Azure (включно з Function App)
 resource "azurerm_postgresql_flexible_server_firewall_rule" "allow_azure" {
   name             = "AllowAzureServices"
   server_id        = azurerm_postgresql_flexible_server.db.id

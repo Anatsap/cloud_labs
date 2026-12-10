@@ -16,8 +16,7 @@ terraform {
   }
 }
 
-# Для провайдера 4.x потрібна змінна середовища:
-#   export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+
 provider "azurerm" {
   features {
     resource_group {

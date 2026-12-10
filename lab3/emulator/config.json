@@ -1,0 +1,30 @@
+{
+    "target_url": "http://localhost:8000/ingest",
+    "api_key": "dev-secret-key",
+    "duration_s": 60,
+    "log_every_s": 5,
+    "anomaly_rate": 0.05,
+    "sensors": [
+      {
+        "sensor_id": "temp-01",
+        "sensor_type": "temperature",
+        "unit": "C",
+        "interval_ms": 50,
+        "location": { "lat": 49.8397, "lon": 24.0297 }
+      },
+      {
+        "sensor_id": "hum-01",
+        "sensor_type": "humidity",
+        "unit": "%",
+        "interval_ms": 40,
+        "location": { "lat": 49.8419, "lon": 24.0315 }
+      },
+      {
+        "sensor_id": "lux-01",
+        "sensor_type": "illuminance",
+        "unit": "lx",
+        "interval_ms": 80,
+        "location": { "lat": 49.8350, "lon": 24.0250 }
+      }
+    ]
+  }
