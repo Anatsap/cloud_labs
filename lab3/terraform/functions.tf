@@ -43,6 +43,7 @@ resource "azurerm_function_app_flex_consumption" "app" {
   instance_memory_in_mb  = 2048
 
   site_config {}
+  
 
   app_settings = {
     SERVICEBUS_CONNECTION                 = azurerm_servicebus_namespace.bus.default_primary_connection_string
@@ -52,10 +53,12 @@ resource "azurerm_function_app_flex_consumption" "app" {
     DATABASE_URL                          = local.database_url
     RAW_TABLE_CONNECTION = azurerm_storage_account.func.primary_connection_string
     RAW_TABLE_NAME       = azurerm_storage_table.raw_measurements.name
+    STORAGE_ACCOUNT_NAME = azurerm_storage_account.func.name
+    STORAGE_ACCOUNT_KEY  = azurerm_storage_account.func.primary_access_key
+    IMAGES_CONTAINER     = azurerm_storage_container.images.name
   }
 }
 
-# Код функцій з каталогу lab3/functions пакується в zip...
 data "archive_file" "functions" {
   type        = "zip"
   source_dir  = "${path.module}/../functions"
@@ -76,4 +79,10 @@ resource "terraform_data" "deploy_functions" {
   provisioner "local-exec" {
     command = "az functionapp deployment source config-zip --src ${data.archive_file.functions.output_path} --name ${azurerm_function_app_flex_consumption.app.name} --resource-group ${azurerm_resource_group.rg.name} --build-remote true"
   }
+}
+
+resource "azurerm_storage_container" "images" {
+  name                  = "images"
+  storage_account_id    = azurerm_storage_account.func.id
+  container_access_type = "private"
 }

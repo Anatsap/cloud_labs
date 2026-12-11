@@ -1,11 +1,3 @@
-
-
-"""Робота з PostgreSQL.
-
-Кожен екземпляр функції тримає ОДНЕ з'єднання з базою. Доступ до нього захищено замком,
-тому всередині одного екземпляра запити до бази виконуються по черзі. Так кількість
-з'єднань не перевищує кількості екземплярів функції (в базі їх обмаль).
-"""
 import os
 import threading
 
@@ -31,6 +23,7 @@ CREATE TABLE IF NOT EXISTS measurements (
     lon              DOUBLE PRECISION NOT NULL,
     message_id       TEXT,
     received_at      TIMESTAMPTZ,
+    object_key       TEXT,
     processed_at     TIMESTAMPTZ      NOT NULL DEFAULT now(),
     PRIMARY KEY (sensor_id, measured_at)
 );
@@ -42,11 +35,11 @@ CREATE INDEX IF NOT EXISTS idx_measurements_sensor_time_desc
 INSERT_SQL = """
 INSERT INTO measurements (
     sensor_id, measured_at, sensor_type, value, unit, value_normalized, unit_normalized,
-    deviation, is_anomaly, anomaly_reason, lat, lon, message_id, received_at
+    deviation, is_anomaly, anomaly_reason, lat, lon, message_id, received_at, object_key
 ) VALUES (
     %(sensor_id)s, %(measured_at)s, %(sensor_type)s, %(value)s, %(unit)s, %(value_normalized)s,
     %(unit_normalized)s, %(deviation)s, %(is_anomaly)s, %(anomaly_reason)s, %(lat)s, %(lon)s,
-    %(message_id)s, %(received_at)s
+    %(message_id)s, %(received_at)s, %(object_key)s
 )
 ON CONFLICT (sensor_id, measured_at) DO NOTHING
 RETURNING sensor_id
@@ -61,7 +54,6 @@ LIMIT 1
 
 
 def run(work):
-    """Виконує work(conn) в одній транзакції. Якщо з'єднання розірвано, відкриває нове й повторює."""
     global _conn
     with _lock:
         for attempt in (1, 2):
@@ -86,7 +78,6 @@ def run(work):
 
 
 def ensure_schema():
-    """Створює таблицю та індекс, якщо їх ще немає. Виконується один раз на екземпляр."""
     global _schema_ready
     if _schema_ready:
         return
@@ -101,7 +92,6 @@ def ensure_schema():
 
 
 def previous_normal_value(conn, sensor_id, measured_at):
-    """Попереднє НЕаномальне значення цього датчика (або None)."""
     with conn.cursor() as cur:
         cur.execute(PREVIOUS_SQL, (sensor_id, measured_at))
         row = cur.fetchone()
@@ -109,14 +99,13 @@ def previous_normal_value(conn, sensor_id, measured_at):
 
 
 def insert(conn, record):
-    """Додає запис. Повертає False, якщо такий запис уже є (повторна доставка)."""
     with conn.cursor() as cur:
-        cur.execute(INSERT_SQL, record)
+        params = {**record, "object_key": record.get("object_key")}
+        cur.execute(INSERT_SQL, params)
         return cur.fetchone() is not None
 
 
 def fetch_history(conn, sensor_id, dt_from=None, dt_to=None, limit=50):
-    """Повертає історію вимірювань датчика у зворотному хронологічному порядку."""
     clauses = ["sensor_id = %s"]
     params = [sensor_id]
 

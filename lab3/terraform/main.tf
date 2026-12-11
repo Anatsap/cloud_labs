@@ -1,4 +1,3 @@
-# Випадковий суфікс робить унікальними імена, які мають бути унікальними в усьому Azure
 resource "random_string" "suffix" {
   length  = 5
   lower   = true

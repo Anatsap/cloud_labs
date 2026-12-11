@@ -1,7 +1,7 @@
 variable "region" {
   type        = string
   default     = "swedencentral"
-  description = "Регіон. Має підтримувати Flex Consumption: az functionapp list-flexconsumption-locations"
+  description = "az functionapp list-flexconsumption-locations"
 }
 
 variable "project" {

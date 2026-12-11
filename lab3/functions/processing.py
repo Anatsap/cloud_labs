@@ -92,7 +92,6 @@ HANDLERS = {
  
  
 def process(reading, previous):
-    """Диспетчер: обирає обробник за sensor_type."""
     handler = HANDLERS.get(reading["sensor_type"])
     if handler is None:
         raise ValueError(f"немає обробника для типу {reading['sensor_type']!r}")

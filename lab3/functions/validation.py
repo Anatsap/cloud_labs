@@ -5,7 +5,6 @@ SENSOR_TYPES = {"temperature", "humidity", "illuminance"}
 
 
 def validate(body):
-    """Повертає список помилок. Порожній список означає, що повідомлення правильне."""
     if not isinstance(body, dict):
         return ["тіло запиту має бути JSON-об'єктом"]
 

@@ -1,15 +1,12 @@
-
 import hmac
 import json
 import logging
 import os
 import uuid
 from datetime import datetime, timezone
-
-
- 
+import re
+import blob
 import azure.functions as func
- 
 from validation import validate
  
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)  
@@ -61,6 +58,10 @@ def process_reading(msg: func.ServiceBusMessage) -> None:
         raise ValueError(f"некоректне повідомлення {reading.get('message_id')}: {errors}")
     
     raw.save_raw(reading)
+    if reading.get("sensor_type") == "camera":
+        actual_size = blob.blob_size(reading["object_key"])
+        if actual_size <= 0 or actual_size > 1048576:
+            raise ValueError(f"некоректний розмір знімка у сховищі: {actual_size} B")
 
     if msg.delivery_count and msg.delivery_count > 1:
         logging.warning("Повторна доставка повідомлення %s (спроба %s)",
@@ -142,3 +143,71 @@ def get_history(req: func.HttpRequest) -> func.HttpResponse:
     db.ensure_schema()
     items = db.run(lambda conn: db.fetch_history(conn, sensor_id, dt_from, dt_to, limit))
     return reply(200, items)
+
+
+
+
+_OBJECT_KEY_RE = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
+
+
+def _valid_object_key(key: str, sensor_id: str | None = None) -> bool:
+    if not isinstance(key, str) or not _OBJECT_KEY_RE.match(key):
+        return False
+    if ".." in key or key.startswith("/"):
+        return False
+    if sensor_id and not key.startswith(sensor_id + "/"):
+        return False
+    return True
+
+
+@app.function_name(name="request_upload_url")
+@app.route(route="images/upload-url", methods=["POST"])
+def request_upload_url(req: func.HttpRequest) -> func.HttpResponse:
+    expected = os.environ.get("INGEST_API_KEY", "")
+    given = req.headers.get("x-api-key", "")
+    if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
+        return reply(401, {"error": "неправильний або відсутній x-api-key"})
+
+    try:
+        body = req.get_json()
+    except ValueError:
+        return reply(400, {"error": "тіло запиту не є коректним JSON"})
+
+    sensor_id = (body.get("sensor_id") or "").strip() if isinstance(body, dict) else ""
+    filename = (body.get("filename") or "").strip() if isinstance(body, dict) else ""
+    if not sensor_id or not filename:
+        return reply(400, {"error": "потрібні поля sensor_id і filename"})
+
+    object_key = f"{sensor_id}/{filename}"
+    if not _valid_object_key(object_key, sensor_id):
+        return reply(400, {"error": "некоректний sensor_id або filename для object_key"})
+
+    url = blob.upload_url(object_key, minutes=10)
+    return reply(200, {
+        "object_key": object_key,
+        "upload_url": url,
+        "method": "PUT",
+        "headers": {"x-ms-blob-type": "BlockBlob"},
+        "expires_in_minutes": 10,
+    })
+
+
+@app.function_name(name="request_read_url")
+@app.route(route="images/read-url", methods=["GET"])
+def request_read_url(req: func.HttpRequest) -> func.HttpResponse:
+    object_key = (req.params.get("object_key") or "").strip()
+    if not _valid_object_key(object_key):
+        return reply(400, {"error": "некоректний параметр object_key"})
+
+    try:
+        actual_size = blob.blob_size(object_key)
+    except FileNotFoundError:
+        return reply(404, {"error": "зображення не знайдено"})
+
+    url = blob.read_url(object_key, minutes=15)
+    return reply(200, {
+        "object_key": object_key,
+        "read_url": url,
+        "size_bytes": actual_size,
+        "expires_in_minutes": 15,
+    })

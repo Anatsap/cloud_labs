@@ -24,4 +24,4 @@ assert validate(with_(sensor_id="")) != []
 assert validate([1, 2]) != []
 bad = dict(ok); del bad["sensor_id"]; del bad["unit"]
 assert len(validate(bad)) == 2
-print("validate(): усі перевірки пройдено")
+print("validate(): all validations are alright")
